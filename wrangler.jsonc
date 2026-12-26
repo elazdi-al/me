@@ -1,6 +1,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "elazdi",
+  // The account that owns the elazdi.com zone, so no other login can deploy this.
+  "account_id": "1a7fee377b197835d9a94546767494e7",
   "compatibility_date": "2026-10-22",
   "assets": {
     "directory": "./out",
