@@ -1,0 +1,54 @@
+---
+import { codeToTokens, type Theme } from '@pierre/highlights'
+import Leader from '@/components/leader.astro'
+import { MARKDOWN } from '@/markdown'
+
+/** Every token paints with `var(--hls-<type>)`; styles.css owns the colors. */
+const THEME: Theme = {
+  appearance: 'light',
+  cssVariables: true,
+  name: 'source',
+  style: {},
+}
+const ITALIC = 1
+const BOLD = 2
+
+const { tokens } = codeToTokens(MARKDOWN, { lang: 'mdx', theme: THEME })
+const pieces = tokens.flatMap((line, row) => [
+  ...(row > 0 ? [{ content: '\n' }] : []),
+  ...line,
+])
+const style = (color: string, font = 0) => ({
+  color,
+  'font-style': font & ITALIC ? 'italic' : undefined,
+  'font-weight': font & BOLD ? 700 : undefined,
+})
+---
+
+<section class="markdown:block hidden">
+  <div class="flex items-baseline gap-4 text-sm leading-7">
+    <a href="/index.md" class="font-medium">
+      index.md
+    </a>
+    <Leader />
+    <button
+      type="button"
+      id="copy"
+      aria-live="polite"
+      class="text-muted hover:text-ink relative cursor-pointer transition-colors duration-150 after:absolute after:-inset-2"
+    >
+      Copy
+    </button>
+  </div>
+  <pre class="source">{pieces.map((piece) => 'color' in piece && piece.color ? <span style={style(piece.color, piece.fontStyle)}>{piece.content}</span> : piece.content)}</pre>
+</section>
+
+<script>
+  const copy = document.querySelector('#copy')!
+  copy.addEventListener('click', async () => {
+    const source = document.querySelector('.source')!.textContent
+    await navigator.clipboard.writeText(source)
+    copy.textContent = 'Copied'
+    setTimeout(() => (copy.textContent = 'Copy'), 1600)
+  })
+</script>

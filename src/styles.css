@@ -12,6 +12,9 @@
   }
 }
 
+/* The page is showing its Markdown (see components/toggles.astro). */
+@custom-variant markdown (&:is([data-view='markdown'] *));
+
 /* Same neutrals as knowledge.elazdi.com, so the two sites read as one place. */
 @theme {
   --color-bg: light-dark(oklch(1 0 0), oklch(0.177 0.002 106.6));
@@ -83,7 +86,7 @@
   --hls-link-uri: var(--faint);
   --hls-punctuation-special: var(--faint);
 
-  margin-top: 2rem;
+  margin-top: 1rem;
   font:
     400 0.875rem/1.75 var(--font-jetbrains),
     ui-monospace,
@@ -97,9 +100,10 @@
   }
 }
 
-/* One entrance, on load only: blocks settle in reading order. */
+/* One entrance, on load only: blocks settle in reading order. Changing the view
+   sets data-view, so nothing enters twice. */
 @utility enter {
-  > * {
+  :root:not([data-view]) & > * {
     animation: enter 500ms var(--ease-out) backwards;
     animation-delay: calc((sibling-index() - 1) * 60ms);
   }

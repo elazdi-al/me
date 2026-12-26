@@ -67,7 +67,7 @@ const SHIFT = 65536
 
 export function mount(canvas: HTMLCanvasElement, scene: Scene) {
   const ctx = canvas.getContext('2d')
-  if (!ctx) return () => {}
+  if (!ctx) return
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const interval = 1000 / (scene.fps ?? 12)
   let cell = { w: 6, h: 10 }
@@ -168,15 +168,13 @@ export function mount(canvas: HTMLCanvasElement, scene: Scene) {
   }
   const leave = () => actor?.leave?.()
 
-  const resizer = new ResizeObserver(resize)
-  resizer.observe(canvas)
-  const watcher = new IntersectionObserver(([entry]) => {
+  new ResizeObserver(resize).observe(canvas)
+  new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     if (visible && !stage.born) stage.born = performance.now()
     play()
-  })
-  watcher.observe(canvas)
-  const unsubscribe = onThemeChange(() => {
+  }).observe(canvas)
+  onThemeChange(() => {
     stage.theme = currentTheme()
     render(performance.now())
   })
@@ -185,15 +183,4 @@ export function mount(canvas: HTMLCanvasElement, scene: Scene) {
   canvas.addEventListener('pointerdown', press)
   canvas.addEventListener('pointerleave', leave)
   canvas.dataset.ready = ''
-
-  return () => {
-    cancelAnimationFrame(frame)
-    resizer.disconnect()
-    watcher.disconnect()
-    unsubscribe()
-    reduced.removeEventListener('change', play)
-    canvas.removeEventListener('pointermove', move)
-    canvas.removeEventListener('pointerdown', press)
-    canvas.removeEventListener('pointerleave', leave)
-  }
 }

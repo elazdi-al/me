@@ -5,7 +5,7 @@
   "account_id": "1a7fee377b197835d9a94546767494e7",
   "compatibility_date": "2026-10-22",
   "assets": {
-    "directory": "./out",
+    "directory": "./dist",
     "not_found_handling": "404-page"
   },
   // www.elazdi.com is attached so it gets a proxied DNS record and a

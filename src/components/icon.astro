@@ -1,0 +1,15 @@
+---
+import type { ImageMetadata } from 'astro'
+
+/** A project's mark, sized to the capitals of the text it sits in. */
+type Props = { file: ImageMetadata }
+const { src, width, height } = Astro.props.file
+---
+
+<img
+  {src}
+  {width}
+  {height}
+  alt=""
+  class="mr-[0.35em] inline-block h-[0.95em] w-auto align-[-0.12em]"
+/>

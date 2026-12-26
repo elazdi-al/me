@@ -1,20 +1,22 @@
 # elazdi.com
 
-Personal site of Ali El Azdi. Next.js exports it as static files, and a Cloudflare Worker serves those files as static assets at https://elazdi.com. The site has no server code, API routes, or secrets.
+Personal site of Ali El Azdi. Astro builds it to static files, and a Cloudflare Worker serves those files as static assets at https://elazdi.com. The site has no server code or secrets.
 
-Projects and experience are in `app/data.ts`. The page and its intro are in `components/home.tsx`. The CV is `public/ali-el-azdi-cv.pdf`; to update it, copy the new file over it. Course notes and write-ups live at https://knowledge.elazdi.com.
+The words are in `src/data.ts`: the intro, projects and experience. `src/pages/index.astro` lays them out. The CV is `public/ali-el-azdi-cv.pdf`; to update it, copy the new file over it. Course notes and write-ups live at https://knowledge.elazdi.com.
 
 ## Markdown view
 
-The robot button opens the page as Markdown, at `#markdown`. `app/markdown.ts` writes it from `app/data.ts`, `components/source.tsx` colors it at build time, and `app/index.md/route.ts` serves the plain file at `/index.md`. The intro is written twice: there and in `components/home.tsx`.
+The robot button swaps the text of the page for its Markdown, in place: the scenes, the header and the footer stay where they are. The view is `data-view` on `<html>`, and `/#markdown` opens the page with it on.
+
+`src/markdown.ts` writes the Markdown from `src/data.ts`, so both views always say the same thing. `src/components/source.astro` colors it at build time, and `src/pages/index.md.ts` serves the plain file at `/index.md`.
 
 ## Scenes
 
-The header and the footer are drawings made of characters on a canvas. `lib/stage.ts` runs the grid, and each file in `scenes/` draws one scene. The footer dragon is a picture, `public/dragon.webp`, that `scenes/dragon.ts` moves and gives eyes, and that `lib/illustrate.ts` turns into characters. An image model drew it, through the Codex CLI.
+The header and the footer are drawings made of characters on a canvas. `src/lib/stage.ts` runs the grid, and each file in `src/scenes/` draws one scene. The footer dragon is a picture, `src/assets/dragon.webp`, that `src/scenes/dragon.ts` moves and gives an eye, and that `src/lib/illustrate.ts` turns into characters. An image model drew it, through the Codex CLI.
 
 ## The Rif
 
-The header shows the real relief of the Rif: the two peaks above Chefchaouen, seen from the west. `scripts/skyline.py` renders it from public elevation tiles and writes `scenes/relief.ts`; `scenes/rif.ts` colors it. To change the viewpoint, the sun or the resolution, edit the constants at the top of the script and run:
+The header shows the real relief of the Rif: the two peaks above Chefchaouen, seen from the west. `scripts/skyline.py` renders it from public elevation tiles and writes `src/scenes/relief.ts`; `src/scenes/rif.ts` colors it. To change the viewpoint, the sun or the resolution, edit the constants at the top of the script and run:
 
 ```sh
 uv run scripts/skyline.py preview.png
@@ -24,7 +26,7 @@ Elevation data: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), w
 
 ## Project previews
 
-Each project in `app/data.ts` names a mark in `public/icons/` and a 720x480 WebP in `public/work/`, with a second one for the dark theme when `darkImage` is set. The picture shows in the margin on hover or focus when the window is at least 1200px wide.
+Each project in `src/data.ts` has a mark from `src/assets/icons/` and a 720x480 WebP from `src/assets/work/`, with a second one for the dark theme when `darkImage` is set. The picture shows in the margin on hover or focus when the window is at least 1200px wide.
 
 ## Develop
 
@@ -39,7 +41,7 @@ bun run dev
 bun run build
 ```
 
-The build writes the static site to `out/`.
+This checks the types and writes the static site to `dist/`.
 
 ## Preview
 
@@ -47,7 +49,7 @@ The build writes the static site to `out/`.
 bun run preview
 ```
 
-This builds the site and serves `out/` with `wrangler dev` at http://localhost:8787, with the same asset routing as production.
+This builds the site and serves `dist/` with `wrangler dev` at http://localhost:8787, with the same asset routing as production.
 
 ## Deploy
 

@@ -1,0 +1,38 @@
+---
+import Icon from '@/components/icon.astro'
+import { MARKS } from '@/data'
+
+/** A paragraph of Markdown that knows links and bold, and marks projects. */
+type Props = { text: string }
+const parts = Astro.props.text
+  .split(/(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*)/)
+  .map((part) => {
+    const [, name, href] =
+      part.match(/^(?:\[|\*\*)(.+?)(?:\*\*|\]\((.+)\))$/) ?? []
+    return {
+      text: name ?? part,
+      named: Boolean(name),
+      href,
+      mark: MARKS[name ?? ''],
+    }
+  })
+---
+
+<p>
+  {parts.map(({ text, named, href, mark }) =>
+    named ? (
+      <span class:list={['text-ink', mark && 'whitespace-nowrap']}>
+        {mark && <Icon file={mark} />}
+        {href ? (
+          <a class="link" {href}>
+            {text}
+          </a>
+        ) : (
+          text
+        )}
+      </span>
+    ) : (
+      text
+    ),
+  )}
+</p>

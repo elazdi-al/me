@@ -21,17 +21,8 @@ export function toggleTheme() {
 }
 
 export function onThemeChange(listener: () => void) {
-  const media = systemDark()
-  const observer = new MutationObserver(listener)
-  observer.observe(document.documentElement, {
+  systemDark().addEventListener('change', listener)
+  new MutationObserver(listener).observe(document.documentElement, {
     attributeFilter: ['data-theme'],
   })
-  media.addEventListener('change', listener)
-  return () => {
-    observer.disconnect()
-    media.removeEventListener('change', listener)
-  }
 }
-
-/** Runs in <head> before paint, so a saved choice never flashes. */
-export const THEME_SCRIPT = `try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`

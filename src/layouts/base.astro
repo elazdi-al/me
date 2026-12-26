@@ -1,0 +1,60 @@
+---
+import { Font } from 'astro:assets'
+import '@/styles.css'
+
+const TITLE = 'Ali El Azdi'
+const DESCRIPTION =
+  'Cyber Security student at EPFL and ETH Zurich. I build security tools and study how AI systems get gamed.'
+const absolute = (path: string) => new URL(path, Astro.site).href
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{TITLE}</title>
+    <meta name="description" content={DESCRIPTION} />
+    <script is:inline>
+      // Before the first paint, so neither the theme nor the view flashes.
+      try {
+        const theme = localStorage.getItem('theme')
+        if (theme) document.documentElement.dataset.theme = theme
+      } catch {}
+      if (location.hash === '#markdown')
+        document.documentElement.dataset.view = 'markdown'
+    </script>
+    <Font cssVariable="--font-inter" preload />
+    <Font cssVariable="--font-jetbrains" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="oklch(1 0 0)"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="oklch(0.177 0.002 106.6)"
+    />
+    <link rel="canonical" href={absolute('/')} />
+    <link rel="alternate" type="text/markdown" href={absolute('/index.md')} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={TITLE} />
+    <meta property="og:description" content={DESCRIPTION} />
+    <meta property="og:url" content={absolute('/')} />
+    <meta property="og:image" content={absolute('/opengraph-image.jpg')} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The two peaks of the Rif above Chefchaouen at dusk, drawn in characters, above the name Ali El Azdi"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body class="font-sans antialiased">
+    <slot />
+  </body>
+</html>
