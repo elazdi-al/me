@@ -1,57 +1,51 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Inter } from 'next/font/google'
+import { THEME_SCRIPT } from '@/lib/theme'
 import './globals.css'
-import { Header } from './header'
-import { Footer } from './footer'
-import { ThemeProvider } from 'next-themes'
+
+const DESCRIPTION =
+  'Cyber Security student at EPFL and ETH Zurich. I build security tools and study how AI systems get gamed.'
 
 export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  themeColor: '#ffffff',
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: 'oklch(1 0 0)' },
+    {
+      media: '(prefers-color-scheme: dark)',
+      color: 'oklch(0.177 0.002 106.6)',
+    },
+  ],
 }
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://elazdi.com'),
   title: 'Ali El Azdi',
-  description:
-    'MSc student in Cyber Security at EPFL and ETH Zurich. Experience, projects and course notes.',
+  description: DESCRIPTION,
+  alternates: { canonical: '/' },
+  openGraph: {
+    title: 'Ali El Azdi',
+    description: DESCRIPTION,
+    url: '/',
+    type: 'website',
+  },
+  twitter: { card: 'summary_large_image' },
 }
 
-const geist = Geist({
-  variable: '--font-geist',
+const inter = Inter({
+  variable: '--font-inter',
   subsets: ['latin'],
-})
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
+  axes: ['opsz'],
 })
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geist.variable} ${geistMono.variable} bg-white tracking-tight antialiased dark:bg-zinc-950`}
-      >
-        <ThemeProvider
-          enableSystem={true}
-          attribute="class"
-          storageKey="theme"
-          defaultTheme="system"
-        >
-          <div className="flex min-h-screen w-full flex-col font-[family-name:var(--font-inter-tight)]">
-            <div className="relative mx-auto w-full max-w-screen-sm flex-1 px-4 pt-20">
-              <Header />
-              {children}
-              <Footer />
-            </div>
-          </div>
-        </ThemeProvider>
-      </body>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   )
 }

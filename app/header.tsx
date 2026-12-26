@@ -1,24 +1,26 @@
-"use client";
-import { TextEffect } from "@/components/ui/text-effect";
-import Link from "next/link";
+import { ThemeToggle } from '@/components/theme-toggle'
 
 export function Header() {
-	return (
-		<header className="mb-8 flex items-center justify-between">
-			<div>
-				<Link href="/" className="font-medium text-black dark:text-white">
-					Ali El Azdi
-				</Link>
-				<TextEffect
-					as="p"
-					preset="fade"
-					per="char"
-					className="text-zinc-600 dark:text-zinc-500"
-					delay={0.5}
-				>
-					MSc Cyber Security, EPFL & ETH Zurich
-				</TextEffect>
-			</div>
-		</header>
-	);
+  return (
+    <header className="flex items-center justify-between gap-4 pt-2">
+      <div className="flex items-center gap-3">
+        <span className="group relative shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.svg" alt="" width={40} height={40} />
+          <span aria-hidden className="bubble">
+            open to a summer 2027 internship
+          </span>
+        </span>
+        <div>
+          <h1 className="leading-6 font-medium tracking-[-0.011em]">
+            Ali El Azdi
+          </h1>
+          <p className="text-muted text-sm leading-6 text-balance">
+            MSc Cyber Security, EPFL & ETH Zurich
+          </p>
+        </div>
+      </div>
+      <ThemeToggle />
+    </header>
+  )
 }

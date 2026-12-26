@@ -1,144 +1,164 @@
 @import 'tailwindcss';
-@custom-variant dark (&:is(.dark *));
 
-/*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
-@layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+/* Follows the system until the visitor picks a side (see lib/theme.ts). */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not([data-theme='light'] *) {
+      @slot;
+    }
+  }
+  &:is([data-theme='dark'] *) {
+    @slot;
   }
 }
-/*
-  ---break---
-*/
-@theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+
+/* Same neutrals as knowledge.elazdi.com, so the two sites read as one place. */
+@theme {
+  --color-bg: light-dark(oklch(1 0 0), oklch(0.177 0.002 106.6));
+  --color-ink: light-dark(oklch(0.243 0.008 95.4), oklch(0.949 0.003 106.5));
+  --color-muted: light-dark(oklch(0.498 0.008 106.7), oklch(0.767 0.009 91.5));
+  --color-line: light-dark(oklch(0.82 0.005 91.5), oklch(0.4 0.006 91.5));
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --container-page: 42rem;
 }
-/*
-  ---break---
-*/
-:root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-/*
-  ---break---
-*/
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
-/*
-  ---break---
-*/
+
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  :root {
+    color-scheme: light dark;
+    background: var(--color-bg);
   }
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+
   body {
-    @apply bg-background text-foreground;
+    color: var(--color-ink);
+    font-feature-settings: 'cv01', 'ss03';
+  }
+
+  ::selection {
+    background: light-dark(oklch(0.88 0.06 45), oklch(0.42 0.08 20));
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+}
+
+@utility link {
+  color: var(--color-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--color-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 150ms ease;
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+}
+
+/* One entrance, on load only: blocks settle in reading order. */
+@utility enter {
+  > * {
+    animation: enter 500ms var(--ease-out) backwards;
+    animation-delay: calc((sibling-index() - 1) * 60ms);
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+/* A project's picture sits in the page margin and shows while its row has the
+   pointer or the focus. Only wide screens have the margin for it. */
+@utility peek {
+  display: none;
+
+  @media (width >= 75rem) {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 2rem);
+    translate: 0 -50%;
+    width: min(20rem, calc((100vw - 42rem) / 2 - 4rem));
+    pointer-events: none;
+    opacity: 0;
+    scale: 0.97;
+    filter: blur(4px);
+    transform-origin: left center;
+    transition:
+      opacity 120ms var(--ease-out),
+      scale 120ms var(--ease-out),
+      filter 120ms var(--ease-out);
+
+    :is(a:hover, a:focus-visible) > & {
+      opacity: 1;
+      scale: 1;
+      filter: blur(0);
+      transition-duration: 220ms;
+    }
+  }
+}
+
+/* Says one thing when the pointer rests on the portrait. */
+@utility bubble {
+  position: absolute;
+  bottom: calc(100% + 0.625rem);
+  left: 0;
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem 1rem 1rem 0.25rem;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--color-bg);
+  background: var(--color-ink);
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.95;
+  transform-origin: left bottom;
+  transition:
+    opacity 120ms var(--ease-out),
+    scale 120ms var(--ease-out);
+
+  @media (hover: hover) {
+    .group:hover > & {
+      opacity: 1;
+      scale: 1;
+      transition-duration: 180ms;
+    }
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes enter {
+    from {
+      opacity: 0;
+    }
+  }
+  .peek {
+    scale: 1;
+    filter: none;
+  }
+  .bubble {
+    scale: 1;
   }
 }
