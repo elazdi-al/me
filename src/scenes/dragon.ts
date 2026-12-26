@@ -33,16 +33,19 @@ const EMBER = [
   'oklch(0.6 0.19 40)',
 ]
 
+/** The picture is 1000 by 492. The rest is room above it for a full breath. */
 const WIDTH = 1000
-const HEIGHT = 658
-/** Room above the wings for a full breath. */
-const TOP = 30
-/** The right eye, in picture units; the left one mirrors it. */
-const INNER: Point = [573, 481]
-const OUTER: Point = [651, 440]
-const UPPER: Point = [609, 447]
-const LOWER: Point = [653, 492]
-const NOSTRIL: Point = [549, 536]
+const HEIGHT = 516
+const TOP = HEIGHT - 492
+
+/** The eye: its corners, the line of the closed lid, and both lids when open. */
+const INNER: Point = [685, 325]
+const OUTER: Point = [770, 291]
+const CLOSED: Point = [746, 321]
+const UPPER: Point = [726, 278]
+const LOWER: Point = [722, 341]
+const EYE: Point = [727, 308]
+const NOSTRIL: Point = [597, 357]
 
 const INHALE = 2600
 const BREATH = 7200
@@ -71,12 +74,16 @@ function ramp(colors: string[]) {
   return new Uint32Array(ctx.getImageData(0, 0, 256, 1).data.buffer)
 }
 
+/** 1 at `middle`, easing to 0 at `reach` on either side. */
+const swell = (at: number, middle: number, reach: number) =>
+  smooth(1 - Math.abs(at - middle) / reach)
+
 /**
- * rêve's dragon, asleep across the end of the page. Come near and the closest
- * eye opens, slowly, and follows you. Press and it opens both.
+ * rêve's dragon, curled up asleep at the end of the page. Come near and it
+ * opens an eye, slowly, and follows you. Press and it blinks back, slowly.
  */
 export const dragon = (picture: HTMLImageElement): Scene => ({
-  rows: 76,
+  rows: 66,
   fps: 24,
   create(stage) {
     const illustrate = illustrator(stage, WIDTH, HEIGHT)
@@ -92,22 +99,21 @@ export const dragon = (picture: HTMLImageElement): Scene => ({
     const frame = brush.createImageData(w, h)
     const pixels = new Uint32Array(frame.data.buffer)
     const skin = new Uint32Array(w * h)
-    /** How far each pixel follows the lungs, and how far the head. */
-    const chest = new Float32Array(w * h)
-    const skull = new Float32Array(w * h)
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const u = x / w - 0.5
-        const v = y / h
-        const face = Math.exp(-((u / 0.2) ** 4) - ((v - 0.72) / 0.3) ** 4)
-        chest[y * w + x] = (1 - v) * (1 - face)
-        skull[y * w + x] = face * (1 - v * 0.75)
-      }
-    }
 
-    const FACE =
-      Math.round((INNER[1] / HEIGHT) * h) * w +
-      Math.round((INNER[0] / WIDTH) * w)
+    /** How far a point follows the lungs, and how far the head. The tail lies
+     * on the ground and follows neither. */
+    const chest = (x: number, y: number) =>
+      smooth(1 - y / 400) * swell(x, 420, 640)
+    const skull = (x: number, y: number) =>
+      swell(x, 730, 260) * swell(y, 250, 165)
+    const chests = new Float32Array(w * h)
+    const skulls = new Float32Array(w * h)
+    for (let i = 0; i < chests.length; i++) {
+      const x = ((i % w) / w) * WIDTH
+      const y = (Math.floor(i / w) / h) * HEIGHT
+      chests[i] = chest(x, y)
+      skulls[i] = skull(x, y)
+    }
 
     let theme = ''
     const dye = () => {
@@ -116,56 +122,52 @@ export const dragon = (picture: HTMLImageElement): Scene => ({
       const bone = ramp(TONES[stage.theme].bone)
       for (let i = 0; i < skin.length; i++) {
         const [r, g, b, a] = source.subarray(i * 4, i * 4 + 4)
-        const top = Math.max(r, g, b)
-        const pale =
-          r >= b && top > 60 && (top - Math.min(r, g, b)) / top < 0.38
+        const most = Math.max(r, g, b)
+        const pale = r >= b && most > 60 && Math.min(r, g, b) / most > 0.62
         const luma = (r * 0.3 + g * 0.59 + b * 0.11) / 255
         const shade = pale
           ? bone[Math.round(clamp(luma * 1.15) * 255)]
-          : hide[Math.round(clamp(luma * 2.1) ** 0.85 * 255)]
+          : hide[Math.round(clamp(luma * 2) ** 0.85 * 255)]
         skin[i] = (shade & 0xffffff) | (a << 24)
       }
     }
 
-    const eye = (ctx: Ctx, side: number, open: number, gaze: Point) => {
-      if (open < 0.03) return
-      const flip = ([x, y]: Point): Point => [side > 0 ? x : WIDTH - x, y]
-      const lid: Point = [
-        mix(LOWER[0], UPPER[0], open),
-        mix(LOWER[1], UPPER[1], open),
-      ]
-      const cx = (INNER[0] + OUTER[0]) / 2 + 4
-      const cy = (INNER[1] + OUTER[1]) / 2 + 8
-      const [ex, ey] = flip([cx, cy])
-
-      const light = ctx.createRadialGradient(ex, ey, 10, ex, ey, 96)
-      light.addColorStop(0, `oklch(0.75 0.19 55 / ${0.4 * open})`)
-      light.addColorStop(1, 'oklch(0.75 0.19 55 / 0)')
-      ctx.globalCompositeOperation = 'source-atop'
+    const glow = (ctx: Ctx, [x, y]: Point, size: number, heat: number) => {
+      const light = ctx.createRadialGradient(x, y, 0, x, y, size)
+      light.addColorStop(0, `oklch(0.77 0.19 55 / ${heat})`)
+      light.addColorStop(1, 'oklch(0.77 0.19 55 / 0)')
       ctx.fillStyle = light
-      ctx.fillRect(ex - 96, ey - 96, 192, 192)
-      ctx.globalCompositeOperation = 'source-over'
+      ctx.fillRect(x - size, y - size, size * 2, size * 2)
+    }
+
+    const eye = (ctx: Ctx, open: number, gaze: Point) => {
+      const lid = (to: Point): Point => [
+        mix(CLOSED[0], to[0], open),
+        mix(CLOSED[1], to[1], open),
+      ]
+      const [x, y] = EYE
+      glow(ctx, EYE, 90, 0.35 * open)
 
       const shape = new Path2D()
-      shape.moveTo(...flip(INNER))
-      shape.quadraticCurveTo(...flip(lid), ...flip(OUTER))
-      shape.quadraticCurveTo(...flip(LOWER), ...flip(INNER))
+      shape.moveTo(...INNER)
+      shape.quadraticCurveTo(...lid(UPPER), ...OUTER)
+      shape.quadraticCurveTo(...lid(LOWER), ...INNER)
       ctx.save()
       ctx.strokeStyle = 'oklch(0.14 0.04 283)'
-      ctx.lineWidth = 4 + 5 * open
+      ctx.lineWidth = 7
       ctx.stroke(shape)
       ctx.clip(shape)
-      const iris = ctx.createRadialGradient(ex, ey, 4, ex, ey, 52)
+      const iris = ctx.createRadialGradient(x, y, 4, x, y, 50)
       EMBER.forEach((color, i) => iris.addColorStop(i / 2, color))
       ctx.fillStyle = iris
-      ctx.fillRect(ex - 80, ey - 60, 160, 120)
+      ctx.fillRect(x - 60, y - 50, 120, 100)
       ctx.fillStyle = 'oklch(0.12 0.03 40)'
       ctx.beginPath()
       ctx.ellipse(
-        ex + gaze[0] * 17,
-        ey + gaze[1] * 5,
-        mix(15, 6, smooth(open * 1.6 - 0.6)),
-        34,
+        x + gaze[0] * 19,
+        y + gaze[1] * 5,
+        mix(14, 5.5, smooth(open * 1.6 - 0.6)),
+        30,
         0,
         0,
         Math.PI * 2,
@@ -174,87 +176,60 @@ export const dragon = (picture: HTMLImageElement): Scene => ({
       ctx.restore()
     }
 
-    /** The fire inside shows in the nostrils as it breathes out. */
-    const embers = (ctx: Ctx, heat: number) => {
-      for (const x of [NOSTRIL[0], WIDTH - NOSTRIL[0]]) {
-        const glow = ctx.createRadialGradient(
-          x,
-          NOSTRIL[1],
-          0,
-          x,
-          NOSTRIL[1],
-          22,
-        )
-        glow.addColorStop(0, `oklch(0.8 0.19 55 / ${heat})`)
-        glow.addColorStop(1, 'oklch(0.7 0.2 40 / 0)')
-        ctx.fillStyle = glow
-        ctx.fillRect(x - 22, NOSTRIL[1] - 22, 44, 44)
-      }
-    }
-
     let last = 0
     let near = false
     let left = -Infinity
     let stir = 0
-    let side = 1
     let pressed = -Infinity
     let gaze: Point = [0, 0]
     let target: Point = [0, 0]
+
+    /** 0 asleep, 1 awake: a crack, a pause, then the whole eye. */
+    const lids = (now: number) => {
+      const doze = (now % DREAM) / 900
+      const dream = doze > 1 ? 0 : 0.2 * Math.sin(doze * Math.PI)
+      const awake =
+        stir < 0.25
+          ? 0.22 * smooth(stir / 0.25)
+          : mix(0.22, 1, smooth((stir - 0.45) / 0.55))
+      const blink = swell(now, pressed + 550, 550)
+      return Math.max(awake * (1 - blink), dream)
+    }
 
     return {
       draw(now) {
         if (theme !== stage.theme) dye()
         const since = Math.min(100, now - last)
         last = now
-        const hit = (now - pressed) / 2800
-        const anger = stage.still ? 0 : smooth(hit * 9) * smooth((1 - hit) * 2)
-        const watching =
-          !stage.still && (near || now - left < 1500 || anger > 0)
-        stir = clamp(stir + (watching ? since / 1500 : -since / 1500))
-        const heavy =
-          stir < 0.25
-            ? 0.22 * smooth(stir / 0.25)
-            : mix(0.22, 1, smooth((stir - 0.45) / 0.55))
-        const doze = (now % DREAM) / 900
-        const dream =
-          stage.still || doze > 1 ? 0 : 0.2 * Math.sin(doze * Math.PI)
-        const open = Math.max(heavy, dream)
-        const both = smooth(anger * 4) * heavy
+        const watching = near || now - left < 1500
+        stir = clamp(stir + (watching ? since : -since) / 1500)
         gaze = [mix(gaze[0], target[0], 0.14), mix(gaze[1], target[1], 0.14)]
 
-        const air = stage.still ? 0 : lungs(now) + anger * 0.5
-        const nod = stage.still ? 0 : lungs(now - 420)
-        const lift = air * 0.03 * h
-        const raise = (nod * 0.012 + heavy * 0.018) * h
-        const shake = anger > 0.55 ? Math.sin(now / 21) * 1.6 : 0
+        const open = stage.still ? 0 : lids(now)
+        const air = stage.still ? 0 : lungs(now)
+        const lift = air * 17
+        const raise = stage.still ? 0 : lungs(now - 420) * 5 + stir * 7
         const spread = air * 0.008
         pixels.fill(0)
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
             const i = y * w + x
-            const sy = Math.round(y + lift * chest[i] + raise * skull[i])
-            const sx = Math.round(
-              x - (x - w / 2) * spread * chest[i] + shake * skull[i],
-            )
+            const rise = lift * chests[i] + raise * skulls[i]
+            const sy = Math.round(y + (rise / HEIGHT) * h)
+            const sx = Math.round(x - (x - w * 0.42) * spread * chests[i])
             if (sy < h && sx >= 0 && sx < w) pixels[i] = skin[sy * w + sx]
           }
         }
 
         illustrate((ctx) => {
           ctx.putImageData(frame, 0, 0)
-          ctx.save()
-          ctx.translate(
-            0,
-            (-(lift * chest[FACE] + raise * skull[FACE]) / h) * HEIGHT,
-          )
-          eye(ctx, side, open, gaze)
-          eye(ctx, -side, both, gaze)
+          ctx.globalCompositeOperation = 'source-atop'
+          ctx.translate(0, -lift * chest(...EYE) - raise * skull(...EYE))
+          eye(ctx, open, gaze)
+          // The fire inside shows in the nostril as it breathes out.
           if (!stage.still)
-            embers(
-              ctx,
-              Math.max(anger * 0.7, 0.55 * (lungs(now - 900) - lungs(now))),
-            )
-          ctx.restore()
+            glow(ctx, NOSTRIL, 24, clamp(0.6 * (lungs(now - 900) - air)))
+          ctx.globalCompositeOperation = 'source-over'
         }, 0.58)
 
         const shown = (now - stage.born - 100) / 1200
@@ -265,16 +240,13 @@ export const dragon = (picture: HTMLImageElement): Scene => ({
       },
       move(x, y) {
         near = true
-        const u = x / stage.cols
-        if (stir < 0.05) side = u < 0.5 ? -1 : 1
-        const from = 0.5 + side * 0.117
         target = [
-          clamp((u - from) * 1.3 + 0.5) * 2 - 1,
+          clamp(((x / stage.cols) * WIDTH - EYE[0]) / 700 + 0.5) * 2 - 1,
           clamp(y / stage.rows) * 2 - 1,
         ]
       },
       press() {
-        pressed = performance.now()
+        if (stir === 1) pressed = performance.now()
       },
       leave() {
         near = false
