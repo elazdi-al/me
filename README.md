@@ -10,7 +10,7 @@ The robot button opens the page as Markdown, at `#markdown`. `app/markdown.ts` w
 
 ## Scenes
 
-The header and the footer are drawings made of characters on a canvas. `lib/stage.ts` runs the grid, and each file in `scenes/` draws one scene. The footer is an ordinary canvas drawing that `lib/illustrate.ts` turns into characters.
+The header and the footer are drawings made of characters on a canvas. `lib/stage.ts` runs the grid, and each file in `scenes/` draws one scene. The footer dragon is a picture, `public/dragon.webp`, that `scenes/dragon.ts` moves and gives eyes, and that `lib/illustrate.ts` turns into characters. An image model drew it, through the Codex CLI.
 
 ## The Rif
 

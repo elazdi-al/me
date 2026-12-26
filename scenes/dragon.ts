@@ -1,427 +1,285 @@
 import { illustrator } from '@/lib/illustrate'
-import { clamp, hash, mix } from '@/lib/math'
+import { clamp, hash, mix, smooth } from '@/lib/math'
 import type { Scene } from '@/lib/stage'
 import type { Theme } from '@/lib/theme'
 
 type Ctx = CanvasRenderingContext2D
-type Hide = Record<
-  'line' | 'deep' | 'shade' | 'body' | 'lit' | 'bone' | 'ember',
-  string
->
-type Joint = [x: number, y: number, girth: number]
+type Point = [x: number, y: number]
 
-const WIDTH = 1000
-const HEIGHT = 500
-/** Moves the drawing left, so its outline sits in the middle. */
-const SHIFT = 60
-const BREATH = 5200
-
-const HIDE: Record<Theme, Hide> = {
-  light: {
-    line: 'oklch(0.3 0.12 282)',
-    deep: 'oklch(0.46 0.13 282)',
-    shade: 'oklch(0.6 0.14 284)',
-    body: 'oklch(0.72 0.12 286)',
-    lit: 'oklch(0.86 0.06 290)',
-    bone: 'oklch(0.72 0.08 78)',
-    ember: 'oklch(0.7 0.2 45)',
-  },
+/** Shadow to light, for the hide and for horn and claw. */
+const TONES: Record<Theme, { hide: string[]; bone: string[] }> = {
   dark: {
-    line: 'oklch(0.23 0.07 282)',
-    deep: 'oklch(0.31 0.1 282)',
-    shade: 'oklch(0.42 0.13 283)',
-    body: 'oklch(0.55 0.15 284)',
-    lit: 'oklch(0.74 0.12 288)',
-    bone: 'oklch(0.91 0.05 88)',
-    ember: 'oklch(0.82 0.18 60)',
+    hide: [
+      'oklch(0.2 0.05 283)',
+      'oklch(0.37 0.13 285)',
+      'oklch(0.56 0.17 288)',
+      'oklch(0.8 0.11 293)',
+    ],
+    bone: ['oklch(0.42 0.03 50)', 'oklch(0.76 0.04 75)', 'oklch(0.97 0.02 90)'],
+  },
+  light: {
+    hide: [
+      'oklch(0.3 0.11 283)',
+      'oklch(0.5 0.15 285)',
+      'oklch(0.69 0.13 288)',
+      'oklch(0.9 0.05 292)',
+    ],
+    bone: ['oklch(0.55 0.05 60)', 'oklch(0.76 0.07 75)', 'oklch(0.9 0.04 88)'],
   },
 }
-
-/** Samples a smooth line through the joints. */
-function limb(joints: Joint[], count: number): Joint[] {
-  const joint = (n: number) =>
-    joints[Math.max(0, Math.min(joints.length - 1, n))]
-  return Array.from({ length: count }, (_, i) => {
-    const at = (i / (count - 1)) * (joints.length - 1)
-    const k = Math.min(joints.length - 2, Math.floor(at))
-    const t = at - k
-    const [a, b, c, d] = [joint(k - 1), joint(k), joint(k + 1), joint(k + 2)]
-    const on = (n: 0 | 1 | 2) =>
-      0.5 *
-      (2 * b[n] +
-        (c[n] - a[n]) * t +
-        (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t +
-        (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3)
-    return [on(0), on(1), Math.max(2, on(2))]
-  })
-}
-
-const BACK = limb(
-  [
-    [800, 330, 96],
-    [690, 250, 104],
-    [560, 205, 92],
-    [430, 190, 78],
-    [322, 230, 64],
-    [262, 306, 53],
-    [282, 382, 46],
-    [350, 404, 42],
-  ],
-  120,
-)
-const TAIL = limb(
-  [
-    [850, 320, 54],
-    [892, 392, 50],
-    [830, 438, 43],
-    [710, 450, 37],
-    [590, 455, 31],
-    [470, 460, 25],
-    [360, 466, 18],
-    [270, 470, 11],
-    [215, 468, 5],
-  ],
-  120,
-)
-const FORELEG = limb(
-  [
-    [282, 372, 34],
-    [214, 400, 30],
-    [168, 440, 24],
-  ],
-  24,
-)
-
-const HEAD = [366, 392]
-const WRIST = [452, 236]
-/** Each finger of the wing: the bend it leaves the wrist with, and its tip. */
-const FINGERS = [
-  [520, 108, 716, 84],
-  [610, 138, 862, 160],
-  [660, 196, 944, 274],
-  [690, 262, 978, 400],
+const EMBER = [
+  'oklch(0.96 0.13 100)',
+  'oklch(0.82 0.18 70)',
+  'oklch(0.6 0.19 40)',
 ]
 
-const fill = (ctx: Ctx, color: string, path: string) => {
-  ctx.fillStyle = color
-  ctx.fill(new Path2D(path))
-}
-const stroke = (ctx: Ctx, color: string, width: number, path: string) => {
-  ctx.strokeStyle = color
-  ctx.lineWidth = width
-  ctx.stroke(new Path2D(path))
-}
+const WIDTH = 1000
+const HEIGHT = 658
+/** Room above the wings for a full breath. */
+const TOP = 30
+/** The right eye, in picture units; the left one mirrors it. */
+const INNER: Point = [573, 481]
+const OUTER: Point = [651, 440]
+const UPPER: Point = [609, 447]
+const LOWER: Point = [653, 492]
+const NOSTRIL: Point = [549, 536]
 
-/** A round limb lit from the upper left, with bands of scales across it. */
-function flesh(ctx: Ctx, hide: Hide, line: Joint[], band = 7) {
-  for (const [color, grow, dx, dy] of [
-    [hide.line, 1, 0, 0],
-    [hide.shade, 0.88, 0, 0],
-    [hide.body, 0.66, -0.12, -0.16],
-    [hide.lit, 0.26, -0.3, -0.42],
-  ] as const) {
-    ctx.fillStyle = color
-    for (const [x, y, r] of line) {
-      ctx.beginPath()
-      ctx.arc(x + r * dx, y + r * dy, r * grow, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-  ctx.strokeStyle = hide.deep
-  ctx.globalAlpha = 0.6
-  for (let i = band; i < line.length - 4; i += band) {
-    const [x, y, r] = line[i]
-    const angle = Math.atan2(line[i + 1][1] - y, line[i + 1][0] - x)
-    ctx.lineWidth = Math.min(6, r * 0.16)
-    ctx.beginPath()
-    ctx.arc(
-      x - Math.cos(angle) * r,
-      y - Math.sin(angle) * r,
-      r * 1.25,
-      angle - 0.7,
-      angle + 0.7,
-    )
-    ctx.stroke()
-  }
-  ctx.globalAlpha = 1
+const INHALE = 2600
+const BREATH = 7200
+/** How often a sleeping lid cracks open, on its own. */
+const DREAM = 15000
+
+/** Full lungs are 1. In quickly, a rest, out slowly. */
+function lungs(now: number) {
+  const at = ((now % BREATH) + BREATH) % BREATH
+  return at < INHALE
+    ? smooth(at / INHALE)
+    : 1 - smooth((at - INHALE - 500) / (BREATH - INHALE - 1300))
 }
 
-/** Spines along the outside of the back, leaning towards the tail. */
-function spines(ctx: Ctx, color: string, line: Joint[], side: number) {
-  ctx.fillStyle = color
-  for (let i = 6; i < line.length - 8; i += 6) {
-    const [x, y, r] = line[i]
-    const [nx, ny] = line[i + 1]
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(Math.atan2(ny - y, nx - x))
-    ctx.scale(1, side)
-    ctx.beginPath()
-    ctx.moveTo(-10, r * 0.9)
-    ctx.quadraticCurveTo(-14, r + 8, -26, r + 20)
-    ctx.quadraticCurveTo(2, r + 14, 12, r * 0.9)
-    ctx.fill()
-    ctx.restore()
-  }
-}
-
-function farWing(ctx: Ctx, hide: Hide) {
-  fill(
-    ctx,
-    hide.line,
-    'M640 210 C520 158 330 168 150 190 L138 168 C250 92 400 40 540 34 Q600 58 660 56 Q720 84 790 104 L760 220 Z',
+function ramp(colors: string[]) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 1
+  const ctx = canvas.getContext('2d')!
+  const shades = ctx.createLinearGradient(0, 0, 256, 0)
+  colors.forEach((color, i) =>
+    shades.addColorStop(i / (colors.length - 1), color),
   )
-  fill(
-    ctx,
-    hide.deep,
-    'M630 196 C520 146 330 154 166 174 C270 104 410 52 536 46 Q600 70 656 68 Q716 96 772 114 L746 206 Z',
-  )
-  for (const path of [
-    'M160 176 C300 104 430 62 540 40',
-    'M160 178 C330 118 500 86 660 62',
-    'M160 180 C340 140 560 116 780 110',
-  ])
-    stroke(ctx, hide.shade, 9, path)
-  fill(ctx, hide.bone, 'M168 162 L112 178 Q132 192 166 190 Z')
-}
-
-function nearWing(ctx: Ctx, hide: Hide) {
-  const [wx, wy] = WRIST
-  const rib = ([bx, by, x, y]: number[]) =>
-    `M${wx} ${wy} Q${bx} ${by} ${x} ${y}`
-  const tones = [hide.body, hide.shade, hide.deep]
-  for (let i = 0; i < 3; i++) {
-    const [bx, by, x, y] = FINGERS[i]
-    const [cx, cy, tx, ty] = FINGERS[i + 1]
-    const sag = `Q${(x + tx) / 2 - 34} ${(y + ty) / 2 + 10}`
-    const skin = `M${wx} ${wy} Q${bx} ${by} ${x} ${y} ${sag} ${tx} ${ty} Q${cx} ${cy} ${wx} ${wy} Z`
-    const shine = ctx.createLinearGradient(wx, wy, tx, ty)
-    shine.addColorStop(0, i ? tones[i - 1] : hide.lit)
-    shine.addColorStop(0.45, tones[i])
-    shine.addColorStop(1, tones[Math.min(2, i + 1)])
-    ctx.fillStyle = shine
-    ctx.fill(new Path2D(skin))
-    stroke(ctx, hide.line, 7, skin)
-  }
-  for (const finger of FINGERS) {
-    ctx.save()
-    ctx.translate(0, 6)
-    stroke(ctx, hide.line, 15, rib(finger))
-    ctx.restore()
-    stroke(ctx, hide.lit, 9, rib(finger))
-    const [bx, by, x, y] = finger
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(Math.atan2(y - by, x - bx))
-    fill(ctx, hide.bone, 'M-8 -9 Q18 -8 34 8 Q12 8 -8 9 Z')
-    ctx.restore()
-  }
-  fill(ctx, hide.line, 'M420 236 a32 30 0 1 0 64 0 a32 30 0 1 0 -64 0')
-  fill(ctx, hide.body, 'M428 234 a24 22 0 1 0 48 0 a24 22 0 1 0 -48 0')
-  fill(ctx, hide.lit, 'M432 228 a13 10 0 1 0 26 0 a13 10 0 1 0 -26 0')
-  fill(ctx, hide.bone, 'M432 254 Q418 274 428 298 Q444 280 450 258 Z')
-  fill(ctx, hide.bone, 'M460 258 Q462 280 480 292 Q486 270 476 250 Z')
-}
-
-/** Claws of a paw whose knuckles start at the origin. */
-function talons(ctx: Ctx, color: string, count: number) {
-  for (let i = 0; i < count; i++) {
-    ctx.save()
-    ctx.translate(i * 21, i * 3)
-    fill(ctx, color, 'M-9 -8 Q-22 8 -20 32 Q-2 20 9 -4 Z')
-    ctx.restore()
-  }
-}
-
-/** Faces right, chin down. The skull meets the neck at the origin. */
-function head(
-  ctx: Ctx,
-  hide: Hide,
-  breath: number,
-  awake: number,
-  gaze: number[],
-) {
-  const { line, shade, body, lit, bone, ember } = hide
-  fill(ctx, line, 'M70 -48 C50 -92 -6 -112 -70 -104 C-28 -88 -4 -70 18 -36 Z')
-  fill(ctx, bone, 'M62 -50 C44 -84 -4 -102 -56 -99 C-18 -84 2 -68 22 -42 Z')
-
-  fill(
-    ctx,
-    line,
-    'M-44 22 L56 24 L224 18 C226 46 204 58 164 60 C96 70 20 74 -44 60 Z',
-  )
-  fill(
-    ctx,
-    shade,
-    'M-40 34 L60 38 L212 32 C206 46 190 50 160 52 C96 60 20 64 -40 52 Z',
-  )
-
-  const skull =
-    'M-52 -14 C-30 -58 24 -72 72 -56 C104 -42 132 -28 168 -28 C204 -32 232 -14 234 8 C236 24 224 30 206 28 C150 24 100 32 56 38 L-48 42 Z'
-  stroke(ctx, line, 14, skull)
-  fill(ctx, body, skull)
-  fill(
-    ctx,
-    shade,
-    'M-48 42 L-50 16 C20 28 80 6 120 2 C160 4 200 4 234 10 C236 24 224 30 206 28 C150 24 100 32 56 38 Z',
-  )
-  fill(
-    ctx,
-    lit,
-    'M-30 -32 C-6 -58 32 -62 68 -50 C104 -34 134 -20 170 -20 C196 -22 216 -12 222 -4 C190 -10 160 -8 130 -10 C100 -18 60 -36 -30 -32 Z',
-  )
-  stroke(ctx, line, 7, 'M222 26 C150 22 100 32 56 38 Q30 38 14 22')
-  for (const [x, long] of [
-    [206, 24],
-    [184, 14],
-    [162, 19],
-    [140, 13],
-    [118, 16],
-    [96, 11],
-  ])
-    fill(
-      ctx,
-      bone,
-      `M${x - 8} 25 L${x + 8} 25 Q${x + 5} ${27 + long * 0.6} ${x} ${28 + long} Q${x - 5} ${27 + long * 0.6} ${x - 8} 25 Z`,
-    )
-
-  fill(
-    ctx,
-    line,
-    'M-22 -44 C-70 -86 -150 -92 -232 -48 C-150 -58 -84 -32 -40 12 Z',
-  )
-  fill(
-    ctx,
-    bone,
-    'M-26 -38 C-72 -76 -146 -82 -214 -52 C-146 -58 -84 -36 -44 0 Z',
-  )
-  fill(ctx, bone, 'M-30 22 C-64 20 -98 32 -122 58 C-84 52 -52 50 -22 46 Z')
-
-  fill(ctx, line, 'M192 -6 a12 8 0 1 0 24 0 a12 8 0 1 0 -24 0')
-  ctx.globalAlpha = breath
-  fill(ctx, ember, 'M196 -6 a8 5 0 1 0 16 0 a8 5 0 1 0 -16 0')
-  ctx.globalAlpha = 1
-
-  fill(ctx, line, 'M22 -30 Q70 -52 122 -10 Q74 24 22 -10 Z')
-  if (awake > 0.1) {
-    const up = -8 - 34 * awake
-    const eye = new Path2D(
-      `M32 -12 Q70 ${up} 112 -8 Q72 ${-8 + 26 * awake} 32 -12 Z`,
-    )
-    ctx.save()
-    ctx.fillStyle = ember
-    ctx.fill(eye)
-    ctx.clip(eye)
-    ctx.fillStyle = line
-    ctx.beginPath()
-    ctx.ellipse(70 + gaze[0] * 20, -12 + gaze[1] * 5, 6, 22, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-  } else {
-    fill(ctx, lit, 'M28 -30 Q70 -48 114 -10 Q70 4 28 -14 Z')
-    stroke(ctx, shade, 5, 'M36 -24 Q70 -36 100 -14')
-    stroke(ctx, line, 9, 'M28 -14 Q70 10 114 -8')
-  }
-  fill(ctx, line, 'M10 -44 C50 -64 96 -48 128 -14 C94 -32 54 -38 14 -28 Z')
+  ctx.fillStyle = shades
+  ctx.fillRect(0, 0, 256, 1)
+  return new Uint32Array(ctx.getImageData(0, 0, 256, 1).data.buffer)
 }
 
 /**
- * rêve's dragon, curled up asleep with its head on its tail. Come close and it
- * opens an eye to see what you are doing.
+ * rêve's dragon, asleep across the end of the page. Come near and the closest
+ * eye opens, slowly, and follows you. Press and it opens both.
  */
-export const dragon: Scene = {
-  rows: 52,
-  fps: 20,
+export const dragon = (picture: HTMLImageElement): Scene => ({
+  rows: 76,
+  fps: 24,
   create(stage) {
     const illustrate = illustrator(stage, WIDTH, HEIGHT)
-    let awake = 0
-    let watching = 0
-    let gaze = [0, 0]
-    let target = [0, 0]
-
-    const watch = (x: number, y: number, now: number) => {
-      const dx = (x / stage.cols) * WIDTH + SHIFT - HEAD[0] - 70
-      const dy = (y / stage.rows) * HEIGHT - HEAD[1]
-      target = [clamp(dx / 400 + 0.5) * 2 - 1, clamp(dy / 300 + 0.5) * 2 - 1]
-      watching = now
+    const w = stage.cols * 3
+    const h = stage.rows * 5
+    const board = document.createElement('canvas')
+    board.width = w
+    board.height = h
+    const brush = board.getContext('2d', { willReadFrequently: true })!
+    const top = Math.round((TOP / HEIGHT) * h)
+    brush.drawImage(picture, 0, top, w, h - top)
+    const source = brush.getImageData(0, 0, w, h).data
+    const frame = brush.createImageData(w, h)
+    const pixels = new Uint32Array(frame.data.buffer)
+    const skin = new Uint32Array(w * h)
+    /** How far each pixel follows the lungs, and how far the head. */
+    const chest = new Float32Array(w * h)
+    const skull = new Float32Array(w * h)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = x / w - 0.5
+        const v = y / h
+        const face = Math.exp(-((u / 0.2) ** 4) - ((v - 0.72) / 0.3) ** 4)
+        chest[y * w + x] = (1 - v) * (1 - face)
+        skull[y * w + x] = face * (1 - v * 0.75)
+      }
     }
+
+    const FACE =
+      Math.round((INNER[1] / HEIGHT) * h) * w +
+      Math.round((INNER[0] / WIDTH) * w)
+
+    let theme = ''
+    const dye = () => {
+      theme = stage.theme
+      const hide = ramp(TONES[stage.theme].hide)
+      const bone = ramp(TONES[stage.theme].bone)
+      for (let i = 0; i < skin.length; i++) {
+        const [r, g, b, a] = source.subarray(i * 4, i * 4 + 4)
+        const top = Math.max(r, g, b)
+        const pale =
+          r >= b && top > 60 && (top - Math.min(r, g, b)) / top < 0.38
+        const luma = (r * 0.3 + g * 0.59 + b * 0.11) / 255
+        const shade = pale
+          ? bone[Math.round(clamp(luma * 1.15) * 255)]
+          : hide[Math.round(clamp(luma * 2.1) ** 0.85 * 255)]
+        skin[i] = (shade & 0xffffff) | (a << 24)
+      }
+    }
+
+    const eye = (ctx: Ctx, side: number, open: number, gaze: Point) => {
+      if (open < 0.03) return
+      const flip = ([x, y]: Point): Point => [side > 0 ? x : WIDTH - x, y]
+      const lid: Point = [
+        mix(LOWER[0], UPPER[0], open),
+        mix(LOWER[1], UPPER[1], open),
+      ]
+      const cx = (INNER[0] + OUTER[0]) / 2 + 4
+      const cy = (INNER[1] + OUTER[1]) / 2 + 8
+      const [ex, ey] = flip([cx, cy])
+
+      const light = ctx.createRadialGradient(ex, ey, 10, ex, ey, 96)
+      light.addColorStop(0, `oklch(0.75 0.19 55 / ${0.4 * open})`)
+      light.addColorStop(1, 'oklch(0.75 0.19 55 / 0)')
+      ctx.globalCompositeOperation = 'source-atop'
+      ctx.fillStyle = light
+      ctx.fillRect(ex - 96, ey - 96, 192, 192)
+      ctx.globalCompositeOperation = 'source-over'
+
+      const shape = new Path2D()
+      shape.moveTo(...flip(INNER))
+      shape.quadraticCurveTo(...flip(lid), ...flip(OUTER))
+      shape.quadraticCurveTo(...flip(LOWER), ...flip(INNER))
+      ctx.save()
+      ctx.strokeStyle = 'oklch(0.14 0.04 283)'
+      ctx.lineWidth = 4 + 5 * open
+      ctx.stroke(shape)
+      ctx.clip(shape)
+      const iris = ctx.createRadialGradient(ex, ey, 4, ex, ey, 52)
+      EMBER.forEach((color, i) => iris.addColorStop(i / 2, color))
+      ctx.fillStyle = iris
+      ctx.fillRect(ex - 80, ey - 60, 160, 120)
+      ctx.fillStyle = 'oklch(0.12 0.03 40)'
+      ctx.beginPath()
+      ctx.ellipse(
+        ex + gaze[0] * 17,
+        ey + gaze[1] * 5,
+        mix(15, 6, smooth(open * 1.6 - 0.6)),
+        34,
+        0,
+        0,
+        Math.PI * 2,
+      )
+      ctx.fill()
+      ctx.restore()
+    }
+
+    /** The fire inside shows in the nostrils as it breathes out. */
+    const embers = (ctx: Ctx, heat: number) => {
+      for (const x of [NOSTRIL[0], WIDTH - NOSTRIL[0]]) {
+        const glow = ctx.createRadialGradient(
+          x,
+          NOSTRIL[1],
+          0,
+          x,
+          NOSTRIL[1],
+          22,
+        )
+        glow.addColorStop(0, `oklch(0.8 0.19 55 / ${heat})`)
+        glow.addColorStop(1, 'oklch(0.7 0.2 40 / 0)')
+        ctx.fillStyle = glow
+        ctx.fillRect(x - 22, NOSTRIL[1] - 22, 44, 44)
+      }
+    }
+
+    let last = 0
+    let near = false
+    let left = -Infinity
+    let stir = 0
+    let side = 1
+    let pressed = -Infinity
+    let gaze: Point = [0, 0]
+    let target: Point = [0, 0]
 
     return {
       draw(now) {
-        const hide = HIDE[stage.theme]
-        const swell = stage.still
-          ? 0
-          : 0.5 - 0.5 * Math.cos((now / BREATH) * Math.PI * 2)
-        const open = now < watching && now % 3700 > 150
-        awake = mix(awake, open ? 1 : 0, open ? 0.3 : 0.22)
-        gaze = gaze.map((at, i) => mix(at, target[i], 0.25))
+        if (theme !== stage.theme) dye()
+        const since = Math.min(100, now - last)
+        last = now
+        const hit = (now - pressed) / 2800
+        const anger = stage.still ? 0 : smooth(hit * 9) * smooth((1 - hit) * 2)
+        const watching =
+          !stage.still && (near || now - left < 1500 || anger > 0)
+        stir = clamp(stir + (watching ? since / 1500 : -since / 1500))
+        const heavy =
+          stir < 0.25
+            ? 0.22 * smooth(stir / 0.25)
+            : mix(0.22, 1, smooth((stir - 0.45) / 0.55))
+        const doze = (now % DREAM) / 900
+        const dream =
+          stage.still || doze > 1 ? 0 : 0.2 * Math.sin(doze * Math.PI)
+        const open = Math.max(heavy, dream)
+        const both = smooth(anger * 4) * heavy
+        gaze = [mix(gaze[0], target[0], 0.14), mix(gaze[1], target[1], 0.14)]
+
+        const air = stage.still ? 0 : lungs(now) + anger * 0.5
+        const nod = stage.still ? 0 : lungs(now - 420)
+        const lift = air * 0.03 * h
+        const raise = (nod * 0.012 + heavy * 0.018) * h
+        const shake = anger > 0.55 ? Math.sin(now / 21) * 1.6 : 0
+        const spread = air * 0.008
+        pixels.fill(0)
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = y * w + x
+            const sy = Math.round(y + lift * chest[i] + raise * skull[i])
+            const sx = Math.round(
+              x - (x - w / 2) * spread * chest[i] + shake * skull[i],
+            )
+            if (sy < h && sx >= 0 && sx < w) pixels[i] = skin[sy * w + sx]
+          }
+        }
 
         illustrate((ctx) => {
-          ctx.lineCap = ctx.lineJoin = 'round'
-          ctx.translate(-SHIFT, 0)
+          ctx.putImageData(frame, 0, 0)
           ctx.save()
-          ctx.translate(0, -swell * 5)
-          farWing(ctx, hide)
-          ctx.restore()
-
-          const back = BACK.map(([x, y, r], i): Joint => {
-            const chest = Math.exp(-(((i - 34) / 26) ** 2)) * swell
-            return [x, y - chest * 5, r * (1 + chest * 0.03)]
-          })
-          fill(ctx, hide.line, 'M300 230 L700 240 L880 446 L290 440 Z')
-          spines(ctx, hide.lit, back, 1)
-          flesh(ctx, hide, back)
-          fill(
-            ctx,
-            hide.line,
-            'M440 292 C640 300 860 340 960 400 L900 446 L470 452 C400 420 400 340 440 292 Z',
+          ctx.translate(
+            0,
+            (-(lift * chest[FACE] + raise * skull[FACE]) / h) * HEIGHT,
           )
-          fill(
-            ctx,
-            hide.deep,
-            'M640 440 C620 350 700 316 780 344 C850 370 850 430 800 446 Z',
-          )
-          stroke(ctx, hide.shade, 10, 'M652 420 C640 360 700 330 768 350')
-          ctx.save()
-          ctx.translate(602, 416)
-          talons(ctx, hide.bone, 3)
+          eye(ctx, side, open, gaze)
+          eye(ctx, -side, both, gaze)
+          if (!stage.still)
+            embers(
+              ctx,
+              Math.max(anger * 0.7, 0.55 * (lungs(now - 900) - lungs(now))),
+            )
           ctx.restore()
+        }, 0.58)
 
-          ctx.save()
-          ctx.translate(452, 236)
-          ctx.rotate(-swell * 0.014)
-          ctx.translate(-452, -236 - swell * 5)
-          nearWing(ctx, hide)
-          ctx.restore()
-
-          flesh(ctx, hide, TAIL)
-          fill(ctx, hide.bone, 'M232 462 Q196 440 150 474 Q196 488 232 476 Z')
-          flesh(ctx, hide, FORELEG, 5)
-          ctx.save()
-          ctx.translate(142, 446)
-          talons(ctx, hide.bone, 4)
-          ctx.restore()
-
-          ctx.save()
-          ctx.translate(HEAD[0], HEAD[1] - swell * 3 - awake * 4)
-          ctx.rotate(0.08 - awake * 0.03)
-          ctx.scale(1.14, 1.14)
-          head(ctx, hide, 1 - swell, awake, gaze)
-          ctx.restore()
-        }, 0.45)
-
-        if (stage.still) return
-        const shown = (now - stage.born - 150) / 1100
-        if (shown >= 1) return
+        const shown = (now - stage.born - 100) / 1200
+        if (stage.still || shown >= 1) return
         for (let y = 0; y < stage.rows; y++)
           for (let x = 0; x < stage.cols; x++)
             if (hash(x, y) > shown) stage.put(x, y, ' ', 0, 0)
       },
-      move: (x, y) => watch(x, y, performance.now() + 60_000),
-      press: (x, y) => watch(x, y, performance.now() + 3000),
+      move(x, y) {
+        near = true
+        const u = x / stage.cols
+        if (stir < 0.05) side = u < 0.5 ? -1 : 1
+        const from = 0.5 + side * 0.117
+        target = [
+          clamp((u - from) * 1.3 + 0.5) * 2 - 1,
+          clamp(y / stage.rows) * 2 - 1,
+        ]
+      },
+      press() {
+        pressed = performance.now()
+      },
       leave() {
-        watching = performance.now() + 500
+        near = false
+        left = performance.now()
       },
     }
   },
-}
+})
