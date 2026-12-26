@@ -6,10 +6,9 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // The vendored motion-primitives and the theme switch set state on mount
-    // on purpose (portal and next-themes hydration guards).
+    // The vendored motion-primitives set state on mount on purpose (portal
+    // hydration guards).
     files: [
-      'app/footer.tsx',
       'components/ui/animated-background.tsx',
       'components/ui/magnetic.tsx',
       'components/ui/morphing-dialog.tsx',
