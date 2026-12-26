@@ -58,15 +58,9 @@ function Named({
   )
 }
 
-export function Home({
-  hero,
-  dragon,
-}: {
-  hero: ReactNode
-  dragon: ReactNode
-}) {
+export function Home({ hero, dragon }: { hero: ReactNode; dragon: ReactNode }) {
   return (
-    <div className="overflow-x-clip">
+    <main className="overflow-x-clip in-[body:has(#markdown:target)]:hidden">
       {hero}
       <div className="enter max-w-page mx-auto space-y-14 px-5 pb-10 sm:px-6">
         <Header />
@@ -178,6 +172,6 @@ export function Home({
           © 2026 Ali El Azdi
         </footer>
       </div>
-    </div>
+    </main>
   )
 }

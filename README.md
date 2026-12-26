@@ -4,6 +4,10 @@ Personal site of Ali El Azdi. Next.js exports it as static files, and a Cloudfla
 
 Projects and experience are in `app/data.ts`. The page and its intro are in `components/home.tsx`. The CV is `public/ali-el-azdi-cv.pdf`; to update it, copy the new file over it. Course notes and write-ups live at https://knowledge.elazdi.com.
 
+## Markdown view
+
+The robot button opens the page as Markdown, at `#markdown`. `app/markdown.ts` writes it from `app/data.ts`, `components/source.tsx` colors it at build time, and `app/index.md/route.ts` serves the plain file at `/index.md`. The intro is written twice: there and in `components/home.tsx`.
+
 ## Scenes
 
 The header and the footer are drawings made of characters on a canvas. `lib/stage.ts` runs the grid, and each file in `scenes/` draws one scene. The footer is an ordinary canvas drawing that `lib/illustrate.ts` turns into characters.

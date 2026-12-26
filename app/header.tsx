@@ -1,3 +1,4 @@
+import { BotIcon } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 
 export function Header() {
@@ -20,7 +21,17 @@ export function Header() {
           </p>
         </div>
       </div>
-      <ThemeToggle />
+      <div className="flex shrink-0">
+        <a
+          href="#markdown"
+          aria-label="View as Markdown, for agents"
+          title="For agents"
+          className="text-muted hover:text-ink grid size-11 place-items-center transition-[color,scale] duration-150 active:scale-[0.96]"
+        >
+          <BotIcon aria-hidden size={18} strokeWidth={1.5} />
+        </a>
+        <ThemeToggle />
+      </div>
     </header>
   )
 }

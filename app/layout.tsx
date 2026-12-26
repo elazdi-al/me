@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import { Inter, JetBrains_Mono } from 'next/font/google'
 import { THEME_SCRIPT } from '@/lib/theme'
 import './globals.css'
 
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://elazdi.com'),
   title: 'Ali El Azdi',
   description: DESCRIPTION,
-  alternates: { canonical: '/' },
+  alternates: { canonical: '/', types: { 'text/markdown': '/index.md' } },
   openGraph: {
     title: 'Ali El Azdi',
     description: DESCRIPTION,
@@ -37,11 +37,23 @@ const inter = Inter({
   axes: ['opsz'],
 })
 
+/** Only the Markdown view uses it, so it loads when that opens. */
+const mono = JetBrains_Mono({
+  variable: '--font-jetbrains',
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  preload: false,
+})
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${inter.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
